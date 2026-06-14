@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { BoxInput, DatasetInfo, PersistedBox } from "./types";
+import type { BoxInput, DatasetInfo, ExportSummary, PersistedBox } from "./types";
 
 /** Typed wrappers around the Rust Tauri commands (spec 02). */
 
@@ -34,4 +34,8 @@ export function saveObjects(
 
 export function deleteImage(fileName: string): Promise<void> {
   return invoke("delete_image", { fileName });
+}
+
+export function exportYolo(outputDir: string): Promise<ExportSummary> {
+  return invoke("export_yolo", { outputDir });
 }

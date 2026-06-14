@@ -49,6 +49,10 @@ pub fn run() {
                 .item(&delete)
                 .build()?;
 
+            // Native Export menu (spec 10).
+            let export_yolo = MenuItemBuilder::with_id("export_yolo", "Export to YOLO").build(app)?;
+            let export_menu = SubmenuBuilder::new(app, "Export").item(&export_yolo).build()?;
+
             // On macOS keep a default app submenu so the menu bar is well-formed.
             let menu = if cfg!(target_os = "macos") {
                 let app_menu = SubmenuBuilder::new(app, "YOLO Annotator")
@@ -66,9 +70,14 @@ pub fn run() {
                     .item(&app_menu)
                     .item(&file_menu)
                     .item(&image_menu)
+                    .item(&export_menu)
                     .build()?
             } else {
-                MenuBuilder::new(app).item(&file_menu).item(&image_menu).build()?
+                MenuBuilder::new(app)
+                    .item(&file_menu)
+                    .item(&image_menu)
+                    .item(&export_menu)
+                    .build()?
             };
 
             app.set_menu(menu)?;
@@ -85,6 +94,7 @@ pub fn run() {
             db::get_objects,
             db::save_objects,
             db::delete_image,
+            db::export_yolo,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

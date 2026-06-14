@@ -18,6 +18,7 @@ TypeScript + Zustand + Tailwind.
 | 07 | [Zoom & Pan](./07-zoom-and-pan.md) | Zoom, pan, scroll behavior |
 | 08 | [Menus & Shortcuts](./08-menus-and-shortcuts.md) | Native File menu, in-app Image menu, hotkeys |
 | 09 | [Save, Autosave & Delete](./09-save-autosave-and-delete.md) | Dirty-tracked saving, image deletion |
+| 10 | [Export to YOLO](./10-export-yolo.md) | Export annotations to YOLO `.txt` files |
 
 ## Recommended build order
 
@@ -29,5 +30,6 @@ TypeScript + Zustand + Tailwind.
 6. **07 Zoom & Pan** — layers onto 06.
 7. **08 Menus & Shortcuts** — wires actions defined in 03/06/09.
 8. **09 Save, Autosave & Delete** — persistence flows; depends on 02 + 03.
+9. **10 Export to YOLO** — converts saved annotations to YOLO `.txt`; depends on 02 + 03 + 08.
 
 Each spec lists its own dependencies and acceptance criteria. Read [00-overview.md](./00-overview.md) first.

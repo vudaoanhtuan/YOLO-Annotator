@@ -10,7 +10,7 @@ import {
   ZOOM_STEP,
   type Viewport,
 } from "../lib/transform";
-import type { BoxInput, Mode, Point, SaveStatus, StoreBox } from "../lib/types";
+import type { BoxInput, ExportSummary, Mode, Point, SaveStatus, StoreBox } from "../lib/types";
 
 // Module-level save guards (serialize writes; spec 09).
 let saveInFlight = false;
@@ -22,6 +22,13 @@ let lastClassId = 0;
 export type ClassDialog =
   | { mode: "new"; rect: Rect }
   | { mode: "edit"; index: number };
+
+/** Export-to-YOLO dialog state machine (spec 10). `null` => dialog closed. */
+export type ExportState =
+  | { phase: "configuring"; outputDir: string }
+  | { phase: "exporting"; done: number; total: number }
+  | { phase: "done"; summary: ExportSummary }
+  | { phase: "error"; message: string };
 
 interface AppState {
   // dataset
@@ -38,6 +45,7 @@ interface AppState {
   boxes: StoreBox[];
   selectedBoxIndex: number | null;
   classDialog: ClassDialog | null;
+  exportState: ExportState | null;
   dirty: boolean;
   saveStatus: SaveStatus;
   error: string | null;
@@ -78,6 +86,13 @@ interface AppState {
   confirmClass: (classId: number) => void;
   cancelClass: () => void;
 
+  // export dialog
+  openExportDialog: () => Promise<void>;
+  setExportDir: (dir: string) => void;
+  setExportProgress: (done: number, total: number) => void;
+  runExport: () => Promise<void>;
+  closeExportDialog: () => void;
+
   // mode
   startDrawing: () => void;
   stopDrawing: () => void;
@@ -116,6 +131,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   boxes: [],
   selectedBoxIndex: null,
   classDialog: null,
+  exportState: null,
   dirty: false,
   saveStatus: "saved",
   error: null,
@@ -344,6 +360,40 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   cancelClass: () => set({ classDialog: null }),
+
+  openExportDialog: async () => {
+    const { datasetDir } = get();
+    if (!datasetDir) return;
+    // Flush any pending edits so the latest boxes are exported.
+    await get().saveCurrent();
+    set({ exportState: { phase: "configuring", outputDir: `${datasetDir}/labels` } });
+  },
+
+  setExportDir: (dir) => {
+    const st = get().exportState;
+    if (st?.phase !== "configuring") return;
+    set({ exportState: { phase: "configuring", outputDir: dir } });
+  },
+
+  setExportProgress: (done, total) => {
+    if (get().exportState?.phase !== "exporting") return;
+    set({ exportState: { phase: "exporting", done, total } });
+  },
+
+  runExport: async () => {
+    const st = get().exportState;
+    if (st?.phase !== "configuring") return;
+    const outputDir = st.outputDir;
+    set({ exportState: { phase: "exporting", done: 0, total: 0 } });
+    try {
+      const summary = await cmd.exportYolo(outputDir);
+      set({ exportState: { phase: "done", summary } });
+    } catch (e) {
+      set({ exportState: { phase: "error", message: String(e) } });
+    }
+  },
+
+  closeExportDialog: () => set({ exportState: null }),
 
   startDrawing: () => set({ mode: "drawing", selectedBoxIndex: null }),
   stopDrawing: () => set({ mode: "idle" }),

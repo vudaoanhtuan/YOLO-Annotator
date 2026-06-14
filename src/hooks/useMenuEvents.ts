@@ -35,6 +35,9 @@ export function useMenuEvents() {
         case "delete_image":
           await store.deleteCurrentImage();
           break;
+        case "export_yolo":
+          await store.openExportDialog();
+          break;
       }
     });
     return () => {

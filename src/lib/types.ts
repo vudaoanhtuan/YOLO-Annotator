@@ -42,3 +42,15 @@ export type DatasetInfo = {
 
 /** A 2D point. Used for both image- and screen-space coordinates. */
 export type Point = { x: number; y: number };
+
+/** Result of a YOLO export (spec 10). */
+export type ExportSummary = {
+  fileCount: number;
+  boxCount: number;
+};
+
+/** Progress payload emitted during a YOLO export (spec 10). */
+export type ExportProgress = {
+  done: number;
+  total: number;
+};

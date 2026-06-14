@@ -47,6 +47,20 @@ pub struct BoxInput {
     pub y_max: i64,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportSummary {
+    pub file_count: i64,
+    pub box_count: i64,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct ExportProgress {
+    done: i64,
+    total: i64,
+}
+
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS images (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -318,6 +332,99 @@ fn move_to_trash(trash_dir: &Path, src: &Path, file_name: &str) -> Result<(), St
         fs::remove_file(src).map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+/// Convert a box (pixel space) to a YOLO line, normalized to [0,1].
+fn yolo_line(class_id: i64, x_min: i64, y_min: i64, x_max: i64, y_max: i64, w: f64, h: f64) -> String {
+    let cx = (x_min + x_max) as f64 / 2.0 / w;
+    let cy = (y_min + y_max) as f64 / 2.0 / h;
+    let bw = (x_max - x_min) as f64 / w;
+    let bh = (y_max - y_min) as f64 / h;
+    format!("{class_id} {cx:.6} {cy:.6} {bw:.6} {bh:.6}")
+}
+
+/// Export every image in `images/` to a YOLO `<stem>.txt` in `output_dir`, normalized to [0,1].
+/// Images with no boxes (including never-opened images, which have no DB record) get an empty
+/// file. Always overwrites. Emits `export_progress` events as files are written.
+///
+/// Declared `(async)` so this potentially slow file I/O runs off the main thread and does not
+/// freeze the webview.
+#[tauri::command(async)]
+pub fn export_yolo(
+    app: tauri::AppHandle,
+    state: tauri::State<DbState>,
+    output_dir: String,
+) -> Result<ExportSummary, String> {
+    use tauri::Emitter;
+
+    with_dataset(&state, |ds| {
+        let out = PathBuf::from(&output_dir);
+        fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+
+        let mut files: Vec<String> = fs::read_dir(&ds.images_dir)
+            .map_err(|e| e.to_string())?
+            .filter_map(|entry| entry.ok())
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| is_image(name))
+            .collect();
+        files.sort();
+        let total = files.len() as i64;
+
+        let mut box_count: i64 = 0;
+        let mut done: i64 = 0;
+        for file_name in &files {
+            let mut content = String::new();
+            if let Some(id) = image_id(&ds.conn, file_name).map_err(|e| e.to_string())? {
+                let (w, h): (i64, i64) = ds
+                    .conn
+                    .query_row(
+                        "SELECT width, height FROM images WHERE id = ?1",
+                        params![id],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .map_err(|e| e.to_string())?;
+                let mut stmt = ds
+                    .conn
+                    .prepare("SELECT class_id, x_min, y_min, x_max, y_max FROM objects WHERE image_id = ?1 ORDER BY id")
+                    .map_err(|e| e.to_string())?;
+                let rows = stmt
+                    .query_map(params![id], |r| {
+                        Ok((
+                            r.get::<_, i64>(0)?,
+                            r.get::<_, i64>(1)?,
+                            r.get::<_, i64>(2)?,
+                            r.get::<_, i64>(3)?,
+                            r.get::<_, i64>(4)?,
+                        ))
+                    })
+                    .map_err(|e| e.to_string())?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+                    .map_err(|e| e.to_string())?;
+                for (class_id, x_min, y_min, x_max, y_max) in rows {
+                    // Guard against zero-size images / degenerate boxes.
+                    if w > 0 && h > 0 && x_max > x_min && y_max > y_min {
+                        content.push_str(&yolo_line(class_id, x_min, y_min, x_max, y_max, w as f64, h as f64));
+                        content.push('\n');
+                        box_count += 1;
+                    }
+                }
+            }
+
+            let stem = Path::new(file_name)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or(file_name);
+            fs::write(out.join(format!("{stem}.txt")), content).map_err(|e| e.to_string())?;
+
+            done += 1;
+            let _ = app.emit("export_progress", ExportProgress { done, total });
+        }
+
+        Ok(ExportSummary {
+            file_count: total,
+            box_count,
+        })
+    })
 }
 
 #[tauri::command]

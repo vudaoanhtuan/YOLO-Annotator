@@ -3,13 +3,13 @@ import { getVersion } from "@tauri-apps/api/app";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Canvas } from "./components/Canvas";
 import { ClassDialog } from "./components/ClassDialog";
+import { ExportDialog } from "./components/ExportDialog";
 import { Header } from "./components/Header";
 import { Sidebar } from "./components/Sidebar";
 import { StatusBar } from "./components/StatusBar";
 import { useAutosave } from "./hooks/useAutosave";
 import { useKeyboard } from "./hooks/useKeyboard";
 import { pickAndOpenDataset, useMenuEvents } from "./hooks/useMenuEvents";
-import { hotkey } from "./lib/platform";
 import { useAppStore } from "./store/useAppStore";
 
 export default function App() {
@@ -56,6 +56,7 @@ export default function App() {
       </div>
       <StatusBar />
       <ClassDialog />
+      <ExportDialog />
       {error && <ErrorToast message={error} />}
     </div>
   );
