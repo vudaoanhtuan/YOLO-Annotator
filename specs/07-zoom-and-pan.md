@@ -40,8 +40,10 @@ image overflows the canvas viewport.
 
 ## Behavior notes
 - Switching images resets to Fit (see [03](./03-app-shell-and-state.md) `selectImage`).
-- Window/panel resize should keep the Fit relationship sensible (recompute baseline; preserve
-  user zoom factor where reasonable, or refit — implementer's choice, document it).
+- Window/panel resize: **the Fit baseline is recomputed from the live viewport size and the
+  user's `zoom` multiplier is preserved** (effective scale = fitScale × zoom). So `zoom === 1`
+  always re-fits to the new viewport, and a zoomed-in view keeps its relative magnification.
+  Pan is re-clamped to the new bounds on every viewport change.
 
 ## Acceptance criteria
 - All three zoom controls work via both hotkey and button; `mod+0` returns to a correct fit.

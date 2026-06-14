@@ -1,0 +1,11 @@
+# Dependencies
+node_modules
+dist
+
+# Rust / Tauri
+src-tauri/target
+src-tauri/gen/schemas
+
+# Editor / OS
+.DS_Store
+*.log

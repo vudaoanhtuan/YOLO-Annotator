@@ -23,9 +23,14 @@ from and dispatches actions to.
 ```
 - Use **`react-resizable-panels`** for the horizontal split: left sidebar (resizable, with a
   min/max width and a sensible default ~280px) and the main area.
+- The sidebar is **collapsible** (defaults to collapsed on open). When collapsed it renders
+  as a fixed thin strip (dots only — see [05](./05-image-sidebar.md)) outside the resizable
+  `PanelGroup`; when expanded it uses the resizable panel. The collapse/expand toggle
+  button lives in the sidebar's own header (always rendered).
 - The status bar is a fixed-height full-width strip at the bottom (outside the panel group).
-- The Image menu (in-app, [08](./08-menus-and-shortcuts.md)) lives in the header bar area or a
-  thin top toolbar — implementer's choice, but it must be reachable without native menus.
+- Image navigation (Next/Prev/Delete) is provided by the **native Image menu**
+  ([08](./08-menus-and-shortcuts.md)), not an in-app control. The header bar holds only the
+  current image info and the box-editing / zoom buttons ([06](./06-annotation-canvas.md)).
 - Light theme throughout. Define shared Tailwind tokens (background, border, text, accent
   green for "viewed", gray for "unviewed") in one place.
 
@@ -37,16 +42,21 @@ type ImageStatus = 'viewed' | 'unviewed';
 
 type StoreBox = {
   id: number | null;   // null = locally created, not yet persisted
+  classId: number;     // 0-indexed object class (see classes.txt / spec 06)
   xMin: number; yMin: number; xMax: number; yMax: number;
 };
 
 type SaveStatus = 'saved' | 'unsaved' | 'saving';
+
+// Pending class picker: assign a class to a new box, or reassign an existing one.
+type ClassDialog = { mode: 'new'; rect: Rect } | { mode: 'edit'; index: number };
 
 interface AppState {
   // dataset
   datasetDir: string | null;
   datasetName: string | null;
   imageFiles: string[];                 // sorted base names
+  classNames: string[];                 // from classes.txt; empty => single class
   viewed: Set<string>;                  // per-session only, not persisted
 
   // current image
@@ -54,6 +64,7 @@ interface AppState {
   imageSize: { width: number; height: number } | null;  // natural pixels
   boxes: StoreBox[];
   selectedBoxIndex: number | null;
+  classDialog: ClassDialog | null;      // open class picker, or null
   dirty: boolean;                       // current image has unsaved edits
   saveStatus: SaveStatus;
 
@@ -61,26 +72,32 @@ interface AppState {
   mode: 'idle' | 'drawing';
   zoom: number;                         // 1 = fit baseline; see spec 07
   pan: { x: number; y: number };
+  sidebarCollapsed: boolean;            // in-memory UI state, default true (collapsed)
 
   // actions (see below)
 }
 ```
 
 ### Core actions (other specs extend these)
-- `openDataset(dir)` → calls `open_dataset`, resets state, sets `imageFiles`, selects first
-  image. Triggers a save of the previous dataset's current image if dirty.
+- `openDataset(dir)` → calls `open_dataset`, resets state, sets `imageFiles` and `classNames`,
+  selects first image. Triggers a save of the previous dataset's current image if dirty.
 - `closeDataset()` → saves if dirty, calls `close_dataset`, clears state.
 - `selectImage(fileName)`:
   1. If current image is dirty, save it first (see [09](./09-save-autosave-and-delete.md)).
   2. Set `currentImage`, mark it `viewed`.
-  3. Load the image to get natural size, call `ensure_image_record`, call `get_persons`,
-     populate `boxes`. Reset `selectedBoxIndex`, `mode='idle'`, fit zoom/pan.
+  3. Load the image to get natural size, call `ensure_image_record`, call `get_objects`,
+     populate `boxes` (each with its `classId`). Reset `selectedBoxIndex`, `mode='idle'`, fit
+     zoom/pan.
 - `nextImage()` / `prevImage()` → move within `imageFiles`, clamp at ends.
-- Box mutations: `addBox`, `updateBox(index, box)`, `deleteSelectedBox`, `clearBoxes` — each
-  sets `dirty=true` and `saveStatus='unsaved'`. (Details in [06](./06-annotation-canvas.md).)
+- Box mutations: `addBox(rect, classId)`, `updateBox(index, rect)`, `setBoxClass(index, classId)`,
+  `deleteSelectedBox`, `clearBoxes` — each sets `dirty=true` and `saveStatus='unsaved'`.
+  (Details in [06](./06-annotation-canvas.md).)
+- Class picker: `requestClassForNewBox(rect)` (single-class → `addBox(rect, 0)`; else open
+  dialog), `requestEditClass(index)`, `confirmClass(classId)`, `cancelClass()`.
 - `markSaved()` → `dirty=false`, `saveStatus='saved'`, refresh box ids from save result.
 - Selection: `selectBox(index)`, `deselect()`.
 - Mode: `startDrawing()`, `stopDrawing()`.
+- UI: `toggleSidebar()` → flips `sidebarCollapsed` (in-memory only, default collapsed).
 - Zoom/pan setters (see [07](./07-zoom-and-pan.md)).
 
 ### Derived values

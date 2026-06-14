@@ -1,7 +1,8 @@
-# YOLO Person-Detection Annotator — Specifications
+# YOLO Object-Detection Annotator — Specifications
 
-A desktop tool to annotate images with person bounding boxes for training a YOLO
-person-detection model. Built with Tauri + React + TypeScript + Zustand + Tailwind.
+A desktop tool to annotate images with object bounding boxes (multi-class via an optional
+`classes.txt`) for training a YOLO object-detection model. Built with Tauri + React +
+TypeScript + Zustand + Tailwind.
 
 ## Specs index
 

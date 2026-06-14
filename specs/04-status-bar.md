@@ -14,7 +14,8 @@ A single read-only component subscribing to the store. No actions originate here
 Display, left-to-right (implementer may group/order sensibly):
 
 - **Dataset:** `datasetName` (or "No dataset" when none is open).
-- **Total:** `totalCount` images.
+- **Image:** current image position as `currentIndex + 1 / totalCount` (1-based; the index is
+  `imageFiles.indexOf(currentImage)`). Show "—" for the position when no image is selected.
 - **Viewed:** `viewedCount` (green-tinted dot/text to match the sidebar's viewed color).
 - **Unviewed:** `unviewedCount` (gray-tinted to match sidebar).
 - **Save status:** derived from `saveStatus`:
@@ -31,5 +32,7 @@ Display, left-to-right (implementer may group/order sensibly):
 
 ## Acceptance criteria
 - Counts match the sidebar and update immediately when an image is first viewed.
+- The current-image position is 1-based and updates as the user navigates (Next/Prev,
+  sidebar click); it shows "— / total" when nothing is selected.
 - Save status transitions saved → unsaved on edit, → saving during a save, → saved after.
 - Layout stays single-line and does not overflow at small window widths.

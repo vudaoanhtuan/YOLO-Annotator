@@ -53,6 +53,12 @@ yolo-annotator/
   can render image files from arbitrary dataset paths (see [05](./05-image-sidebar.md),
   [06](./06-annotation-canvas.md)). Scope the asset protocol to allow reading the opened
   dataset directory.
+  - Implementation: enable `app.security.assetProtocol` in `tauri.conf.json` (with a broad
+    static scope for common roots) **and** call `app.asset_protocol_scope().allow_directory(...)`
+    on the dataset's `images/` dir at runtime in `open_dataset`, so arbitrary dataset locations
+    work. Add the `protocol-asset` feature to the `tauri` crate.
+  - Tauri v2 requires a **capabilities** file (`src-tauri/capabilities/default.json`) granting
+    the window its permissions (`core:default`, `core:event`, `core:menu`, `dialog:default`, …).
 
 ### Rust dependencies (`src-tauri/Cargo.toml`)
 - `tauri` (v2) with the `macos-private-api` and menu features as needed.
